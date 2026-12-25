@@ -1,0 +1,401 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public non-PII profile and creator stats for a StarLive user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "numericId": { "type": "string", "maxLength": 16, "pattern": "^[0-9]{6,10}$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "coverURL": { "type": "string", "maxLength": 500 },
+        "bio": { "type": "string", "maxLength": 240 },
+        "role": { "type": "string", "enum": ["user", "host", "agency", "moderator", "support", "admin", "super_admin"] },
+        "isHost": { "type": "boolean" },
+        "isVerified": { "type": "boolean" },
+        "level": { "type": "integer" },
+        "vipTier": { "type": "integer" },
+        "hostLevel": { "type": "integer" },
+        "coins": { "type": "integer" },
+        "diamonds": { "type": "integer" },
+        "agencyDiamonds": { "type": "integer" },
+        "followersCount": { "type": "integer" },
+        "followingCount": { "type": "integer" },
+        "liveMinutes": { "type": "integer" },
+        "agencyId": { "type": "string", "maxLength": 128 },
+        "familyId": { "type": "string", "maxLength": 128 },
+        "language": { "type": "string", "maxLength": 16 },
+        "state": { "type": "string", "maxLength": 48 },
+        "frameId": { "type": "string", "maxLength": 64 },
+        "bubbleId": { "type": "string", "maxLength": 64 },
+        "referralCode": { "type": "string", "maxLength": 24 },
+        "referredBy": { "type": "string", "maxLength": 24 },
+        "streakDays": { "type": "integer" },
+        "lastClaimDate": { "type": "string", "maxLength": 20 },
+        "status": { "type": "string", "enum": ["active", "suspended", "banned", "deleted"] },
+        "banReason": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "numericId", "displayName", "role", "status", "coins", "diamonds", "createdAt", "updatedAt"]
+    },
+    "PrivateUserInfo": {
+      "title": "PrivateUserInfo",
+      "description": "Strictly isolated PII, KYC, and payout bank/UPI metadata for a user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 20 },
+        "upiId": { "type": "string", "maxLength": 100 },
+        "bankName": { "type": "string", "maxLength": 80 },
+        "accountLast4": { "type": "string", "maxLength": 4 },
+        "ifsc": { "type": "string", "maxLength": 16 },
+        "panLast4": { "type": "string", "maxLength": 4 },
+        "kycStatus": { "type": "string", "enum": ["unverified", "pending", "verified", "rejected"] },
+        "ageConfirmed": { "type": "boolean" },
+        "twoFactorEnabled": { "type": "boolean" },
+        "hostContractAcceptedAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "kycStatus", "ageConfirmed", "updatedAt"]
+    },
+    "WalletTransaction": {
+      "title": "WalletTransaction",
+      "description": "Transparent immutable ledger item for coins, diamonds, fees, and commissions.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "enum": ["recharge", "gift_sent", "gift_received", "commission", "daily_reward", "mission", "game_win", "store_purchase", "withdrawal", "refund", "admin_adjust", "referral"] },
+        "currency": { "type": "string", "enum": ["coins", "diamonds", "inr"] },
+        "amount": { "type": "number" },
+        "feeAmount": { "type": "number" },
+        "description": { "type": "string", "maxLength": 240 },
+        "referenceId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "currency", "amount", "feeAmount", "description", "createdAt"]
+    },
+    "LiveRoom": {
+      "title": "LiveRoom",
+      "description": "Live video, voice chat room (up to 20 seats), PK battle, or private/VIP room.",
+      "type": "object",
+      "properties": {
+        "hostId": { "type": "string", "maxLength": 128 },
+        "hostName": { "type": "string", "maxLength": 60 },
+        "hostPhoto": { "type": "string", "maxLength": 500 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "mode": { "type": "string", "enum": ["video", "voice", "pk", "multi_guest"] },
+        "visibility": { "type": "string", "enum": ["public", "vip", "private"] },
+        "hasPassword": { "type": "boolean" },
+        "language": { "type": "string", "maxLength": 24 },
+        "state": { "type": "string", "maxLength": 48 },
+        "theme": { "type": "string", "maxLength": 48 },
+        "category": { "type": "string", "maxLength": 40 },
+        "viewersCount": { "type": "integer" },
+        "likesCount": { "type": "integer" },
+        "giftDiamonds": { "type": "integer" },
+        "pkActive": { "type": "boolean" },
+        "pkOpponentName": { "type": "string", "maxLength": 60 },
+        "pkScoreA": { "type": "integer" },
+        "pkScoreB": { "type": "integer" },
+        "status": { "type": "string", "enum": ["live", "ended"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["hostId", "hostName", "title", "mode", "visibility", "language", "status", "createdAt", "updatedAt"]
+    },
+    "RoomMessage": {
+      "title": "RoomMessage",
+      "description": "Persistent live chat message inside a room.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string", "maxLength": 128 },
+        "senderName": { "type": "string", "maxLength": 60 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "flagged": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "senderName", "text", "createdAt"]
+    },
+    "WithdrawalRequest": {
+      "title": "WithdrawalRequest",
+      "description": "Transparent withdrawal request with admin approval and receipt tracking.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 60 },
+        "walletType": { "type": "string", "enum": ["host", "agency", "user"] },
+        "diamondsUsed": { "type": "integer" },
+        "grossInr": { "type": "number" },
+        "tdsInr": { "type": "number" },
+        "platformFeeInr": { "type": "number" },
+        "netInr": { "type": "number" },
+        "method": { "type": "string", "enum": ["UPI", "IMPS", "NEFT", "BANK_TRANSFER"] },
+        "maskedDestination": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["pending", "processing", "successful", "failed", "rejected"] },
+        "failureReason": { "type": "string", "maxLength": 240 },
+        "receiptNo": { "type": "string", "maxLength": 40 },
+        "adminNote": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userName", "walletType", "diamondsUsed", "grossInr", "tdsInr", "platformFeeInr", "netInr", "method", "maskedDestination", "status", "receiptNo", "createdAt", "updatedAt"]
+    },
+    "Agency": {
+      "title": "Agency",
+      "description": "Host agency or super agency record.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "code": { "type": "string", "maxLength": 20 },
+        "tier": { "type": "string", "enum": ["standard", "gold", "super"] },
+        "commissionRatePct": { "type": "number" },
+        "hostCount": { "type": "integer" },
+        "totalEarningsInr": { "type": "number" },
+        "verified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "code", "tier", "commissionRatePct", "hostCount", "createdAt"]
+    },
+    "AgencyApplication": {
+      "title": "AgencyApplication",
+      "description": "Host application to join or switch an agency.",
+      "type": "object",
+      "properties": {
+        "applicantId": { "type": "string", "maxLength": 128 },
+        "applicantName": { "type": "string", "maxLength": 60 },
+        "agencyId": { "type": "string", "maxLength": 128 },
+        "agencyName": { "type": "string", "maxLength": 80 },
+        "note": { "type": "string", "maxLength": 240 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["applicantId", "applicantName", "agencyId", "agencyName", "status", "createdAt"]
+    },
+    "Family": {
+      "title": "Family",
+      "description": "Community family or club group.",
+      "type": "object",
+      "properties": {
+        "leaderId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "groupType": { "type": "string", "enum": ["family", "club"] },
+        "description": { "type": "string", "maxLength": 200 },
+        "score": { "type": "integer" },
+        "memberCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["leaderId", "name", "groupType", "score", "memberCount", "createdAt"]
+    },
+    "SocialPost": {
+      "title": "SocialPost",
+      "description": "User photo/text/status post on the StarLive social feed.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 60 },
+        "authorPhoto": { "type": "string", "maxLength": 500 },
+        "content": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "mediaUrl": { "type": "string", "maxLength": 500 },
+        "category": { "type": "string", "maxLength": 32 },
+        "likesCount": { "type": "integer" },
+        "commentsCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "content", "likesCount", "commentsCount", "createdAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Customer support, abuse report, fake account flag, or appeal.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 60 },
+        "category": { "type": "string", "enum": ["support", "report_user", "payment", "host", "agency", "appeal", "bug"] },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "subject": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "details": { "type": "string", "minLength": 5, "maxLength": 800 },
+        "status": { "type": "string", "enum": ["open", "in_review", "resolved", "closed"] },
+        "resolution": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userName", "category", "subject", "details", "status", "createdAt", "updatedAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "User alert for live starts, gifts, follows, events, and payouts.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 100 },
+        "body": { "type": "string", "maxLength": 260 },
+        "kind": { "type": "string", "enum": ["gift", "live", "follow", "payout", "event", "security", "system"] },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "body", "kind", "read", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable administrative financial and moderation audit record.",
+      "type": "object",
+      "properties": {
+        "actorId": { "type": "string", "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 120 },
+        "action": { "type": "string", "maxLength": 80 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "reason": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorId", "action", "targetId", "reason", "createdAt"]
+    },
+    "CatalogGift": {
+      "title": "CatalogGift",
+      "description": "Admin-managed virtual gift pricing and commission metadata.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 60 },
+        "category": { "type": "string", "enum": ["small", "large", "animated", "3d", "festival", "birthday", "vip", "limited"] },
+        "coins": { "type": "integer" },
+        "hostDiamonds": { "type": "integer" },
+        "agencyDiamonds": { "type": "integer" },
+        "icon": { "type": "string", "maxLength": 16 },
+        "active": { "type": "boolean" }
+      },
+      "required": ["name", "category", "coins", "hostDiamonds", "agencyDiamonds", "active"]
+    },
+    "AppEvent": {
+      "title": "AppEvent",
+      "description": "Live festival, daily, weekly, or monthly competition event.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 100 },
+        "cadence": { "type": "string", "enum": ["daily", "weekly", "monthly", "festival"] },
+        "description": { "type": "string", "maxLength": 300 },
+        "prizeLabel": { "type": "string", "maxLength": 80 },
+        "creatorId": { "type": "string", "maxLength": 128 },
+        "participantsCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "cadence", "description", "prizeLabel", "creatorId", "participantsCount", "createdAt"]
+    },
+    "DirectMessage": {
+      "title": "DirectMessage",
+      "description": "Private 1:1 user message stored with participants check.",
+      "type": "object",
+      "properties": {
+        "threadId": { "type": "string", "maxLength": 160 },
+        "senderId": { "type": "string", "maxLength": 128 },
+        "receiverId": { "type": "string", "maxLength": 128 },
+        "text": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["threadId", "senderId", "receiverId", "text", "createdAt"]
+    },
+    "PhoneRegistry": {
+      "title": "PhoneRegistry",
+      "description": "Atomic 1 mobile hash = 1 account = 1 permanent unique numeric ID binding.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "numericId": { "type": "string", "maxLength": 16 },
+        "maskedPhone": { "type": "string", "maxLength": 24 },
+        "status": { "type": "string", "enum": ["active", "locked", "banned"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "numericId", "maskedPhone", "status", "createdAt", "updatedAt"]
+    },
+    "CompanyExpense": {
+      "title": "CompanyExpense",
+      "description": "Admin-recorded company expense (server, ads, refunds, ops).",
+      "type": "object",
+      "properties": {
+        "category": { "type": "string", "enum": ["server", "advertising", "refund", "operations", "tax", "other"] },
+        "amountInr": { "type": "number" },
+        "note": { "type": "string", "maxLength": 240 },
+        "actorId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["category", "amountInr", "note", "actorId", "createdAt"]
+    },
+    "BroadcastNotice": {
+      "title": "BroadcastNotice",
+      "description": "Targeted company broadcast notification.",
+      "type": "object",
+      "properties": {
+        "target": { "type": "string", "enum": ["all", "hosts", "agencies", "security", "events", "updates"] },
+        "title": { "type": "string", "maxLength": 120 },
+        "body": { "type": "string", "maxLength": 400 },
+        "actorId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["target", "title", "body", "actorId", "createdAt"]
+    },
+    "SystemConfig": {
+      "title": "SystemConfig",
+      "description": "Global platform feature toggles, announcement banner, and maintenance mode.",
+      "type": "object",
+      "properties": {
+        "maintenanceMode": { "type": "boolean" },
+        "liveEnabled": { "type": "boolean" },
+        "bannerText": { "type": "string", "maxLength": 200 },
+        "defaultLanguage": { "type": "string", "maxLength": 16 },
+        "defaultCountry": { "type": "string", "maxLength": 40 },
+        "appVersion": { "type": "string", "maxLength": 24 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["maintenanceMode", "liveEnabled", "updatedAt"]
+    },
+    "GiftRecord": {
+      "title": "GiftRecord",
+      "description": "Transparent public record of a sent gift.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string", "maxLength": 128 },
+        "senderName": { "type": "string", "maxLength": 60 },
+        "receiverId": { "type": "string", "maxLength": 128 },
+        "receiverName": { "type": "string", "maxLength": 60 },
+        "roomId": { "type": "string", "maxLength": 128 },
+        "giftName": { "type": "string", "maxLength": 60 },
+        "coins": { "type": "integer" },
+        "hostDiamonds": { "type": "integer" },
+        "agencyDiamonds": { "type": "integer" },
+        "platformFeeCoins": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "senderName", "receiverId", "receiverName", "roomId", "giftName", "coins", "hostDiamonds", "agencyDiamonds", "platformFeeCoins", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "UserProfile" }, "description": "Non-PII public user profiles" },
+    "/users/{userId}/private/info": { "schema": { "$ref": "PrivateUserInfo" }, "description": "Strictly isolated PII, KYC, bank/UPI details" },
+    "/users/{userId}/transactions/{txId}": { "schema": { "$ref": "WalletTransaction" }, "description": "User transparent financial ledger" },
+    "/users/{userId}/notifications/{notifId}": { "schema": { "$ref": "Notification" }, "description": "User notifications" },
+    "/users/{userId}/devices/{deviceId}": { "schema": { "$ref": "UserProfile" }, "description": "Active logged-in devices" },
+    "/users/{userId}/loginHistory/{entryId}": { "schema": { "$ref": "AuditLog" }, "description": "Immutable login history" },
+    "/users/{userId}/blocked/{blockedId}": { "schema": { "$ref": "UserProfile" }, "description": "User blocked list" },
+    "/users/{userId}/phoneChanges/{changeId}": { "schema": { "$ref": "AuditLog" }, "description": "Immutable mobile change history" },
+    "/phoneRegistry/{phoneHash}": { "schema": { "$ref": "PhoneRegistry" }, "description": "Enforces 1 mobile = 1 account = 1 unique ID" },
+    "/companyExpenses/{expenseId}": { "schema": { "$ref": "CompanyExpense" }, "description": "Company expense ledger" },
+    "/broadcasts/{broadcastId}": { "schema": { "$ref": "BroadcastNotice" }, "description": "Company notices" },
+    "/config/{docId}": { "schema": { "$ref": "SystemConfig" }, "description": "Global platform configuration" },
+    "/rooms/{roomId}": { "schema": { "$ref": "LiveRoom" }, "description": "Active and ended live rooms" },
+    "/rooms/{roomId}/messages/{msgId}": { "schema": { "$ref": "RoomMessage" }, "description": "Room chat messages" },
+    "/withdrawals/{reqId}": { "schema": { "$ref": "WithdrawalRequest" }, "description": "Withdrawal requests queue" },
+    "/agencies/{agencyId}": { "schema": { "$ref": "Agency" }, "description": "Host agencies and super agencies" },
+    "/agencyApplications/{appId}": { "schema": { "$ref": "AgencyApplication" }, "description": "Host agency applications" },
+    "/families/{familyId}": { "schema": { "$ref": "Family" }, "description": "Families and clubs" },
+    "/posts/{postId}": { "schema": { "$ref": "SocialPost" }, "description": "Social feed posts" },
+    "/tickets/{ticketId}": { "schema": { "$ref": "SupportTicket" }, "description": "Support tickets and abuse reports" },
+    "/auditLogs/{logId}": { "schema": { "$ref": "AuditLog" }, "description": "Immutable admin audit log" },
+    "/gifts/{giftId}": { "schema": { "$ref": "CatalogGift" }, "description": "Virtual gift catalog" },
+    "/giftHistory/{txId}": { "schema": { "$ref": "GiftRecord" }, "description": "Virtual gift transfer history" },
+    "/events/{eventId}": { "schema": { "$ref": "AppEvent" }, "description": "Live competitions and festival events" },
+    "/directMessages/{msgId}": { "schema": { "$ref": "DirectMessage" }, "description": "Direct user messages" }
+  }
+}

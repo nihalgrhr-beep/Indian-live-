@@ -1,0 +1,50 @@
+{
+  "packageId": "in.starlive.app",
+  "host": "REPLACE_WITH_YOUR_PUBLISHED_APP_DOMAIN",
+  "name": "StarLive",
+  "launcherName": "StarLive",
+  "display": "standalone",
+  "themeColor": "#0b0816",
+  "themeColorDark": "#0b0816",
+  "navigationColor": "#0b0816",
+  "navigationColorDark": "#0b0816",
+  "navigationDividerColor": "#0b0816",
+  "navigationDividerColorDark": "#0b0816",
+  "backgroundColor": "#0b0816",
+  "enableNotifications": true,
+  "startUrl": "/",
+  "iconUrl": "https://REPLACE_WITH_YOUR_PUBLISHED_APP_DOMAIN/pwa-512x512.png",
+  "maskableIconUrl": "https://REPLACE_WITH_YOUR_PUBLISHED_APP_DOMAIN/pwa-maskable-512x512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "starlive"
+  },
+  "appVersionName": "2026.1.0",
+  "appVersionCode": 1,
+  "shortcuts": [
+    {
+      "name": "Live Streams",
+      "shortName": "Live",
+      "url": "/",
+      "chosenIconUrl": "https://REPLACE_WITH_YOUR_PUBLISHED_APP_DOMAIN/pwa-192x192.png"
+    }
+  ],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://REPLACE_WITH_YOUR_PUBLISHED_APP_DOMAIN/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {
+    "locationDelegation": {
+      "enabled": false
+    },
+    "playBilling": {
+      "enabled": false
+    }
+  },
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "orientation": "portrait"
+}

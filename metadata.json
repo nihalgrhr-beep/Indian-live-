@@ -1,0 +1,6 @@
+{
+  "name": "StarLive",
+  "description": "StarLive is India's live video streaming, voice chat room, PK battle, virtual gifting, host and agency platform with full earnings transparency.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

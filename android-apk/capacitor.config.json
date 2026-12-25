@@ -1,0 +1,12 @@
+{
+  "appId": "in.starlive.app",
+  "appName": "StarLive",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false,
+    "backgroundColor": "#0b0816"
+  }
+}

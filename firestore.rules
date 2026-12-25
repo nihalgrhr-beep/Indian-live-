@@ -1,0 +1,669 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global safety net — deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'nihalgrhr@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOptStr(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptInt(data, key) {
+      return !(key in data) || (data[key] is int && data[key] >= 0);
+    }
+
+    // Validation Blueprints
+    function isValidUserProfile(d) {
+      return d.uid is string && d.uid.size() >= 1 && d.uid.size() <= 128
+        && d.numericId is string && d.numericId.matches('^[0-9]{6,10}$')
+        && d.displayName is string && d.displayName.size() >= 1 && d.displayName.size() <= 60
+        && d.role is string && d.role in ['user', 'host', 'agency', 'moderator', 'support', 'finance_admin', 'host_manager', 'agency_manager', 'support_admin', 'security_admin', 'admin', 'super_admin']
+        && d.status is string && d.status in ['active', 'deactivated', 'suspended', 'banned', 'deleted']
+        && d.coins is int && d.coins >= 0 && d.coins <= 100000000
+        && d.diamonds is int && d.diamonds >= 0 && d.diamonds <= 100000000
+        && isOptStr(d, 'photoURL', 500)
+        && isOptStr(d, 'coverURL', 500)
+        && isOptStr(d, 'bio', 240)
+        && isOptStr(d, 'agencyId', 128)
+        && isOptStr(d, 'familyId', 128)
+        && isOptStr(d, 'language', 16)
+        && isOptStr(d, 'state', 48)
+        && isOptStr(d, 'frameId', 64)
+        && isOptStr(d, 'bubbleId', 64)
+        && isOptStr(d, 'referralCode', 24)
+        && isOptStr(d, 'referredBy', 24)
+        && isOptStr(d, 'lastClaimDate', 20)
+        && isOptStr(d, 'banReason', 300)
+        && isOptStr(d, 'maskedPhone', 24)
+        && isOptStr(d, 'phoneHash', 80)
+        && (!('phoneVerified' in d) || d.phoneVerified is bool)
+        && (!('accountLocked' in d) || d.accountLocked is bool)
+        && isOptInt(d, 'level')
+        && isOptInt(d, 'vipTier')
+        && isOptInt(d, 'hostLevel')
+        && isOptInt(d, 'agencyDiamonds')
+        && isOptInt(d, 'followersCount')
+        && isOptInt(d, 'followingCount')
+        && isOptInt(d, 'liveMinutes')
+        && isOptInt(d, 'streakDays');
+    }
+
+    function isValidPhoneRegistry(d) {
+      return d.ownerUid is string && d.ownerUid.size() >= 1 && d.ownerUid.size() <= 128
+        && d.numericId is string && d.numericId.matches('^[0-9]{6,10}$')
+        && d.maskedPhone is string && d.maskedPhone.size() >= 6 && d.maskedPhone.size() <= 24
+        && d.status is string && d.status in ['active', 'locked', 'banned'];
+    }
+
+    function isValidDevice(d) {
+      return d.deviceName is string && d.deviceName.size() >= 1 && d.deviceName.size() <= 80
+        && d.revoked is bool
+        && isOptStr(d, 'platform', 40)
+        && isOptStr(d, 'browser', 40);
+    }
+
+    function isValidLoginEntry(d) {
+      return d.eventType is string && d.eventType.size() >= 2 && d.eventType.size() <= 40
+        && d.deviceLabel is string && d.deviceLabel.size() >= 1 && d.deviceLabel.size() <= 100
+        && d.suspicious is bool
+        && isOptStr(d, 'details', 240);
+    }
+
+    function isValidBlocked(d) {
+      return d.blockedUid is string && d.blockedUid.size() >= 1 && d.blockedUid.size() <= 128
+        && d.displayName is string && d.displayName.size() >= 1 && d.displayName.size() <= 60;
+    }
+
+    function isValidPhoneChange(d) {
+      return d.oldMasked is string && d.oldMasked.size() >= 4 && d.oldMasked.size() <= 24
+        && d.newMasked is string && d.newMasked.size() >= 4 && d.newMasked.size() <= 24;
+    }
+
+    function isValidExpense(d) {
+      return d.category is string && d.category in ['server', 'advertising', 'refund', 'operations', 'tax', 'other']
+        && d.amountInr is number && d.amountInr > 0 && d.amountInr <= 100000000
+        && d.note is string && d.note.size() >= 2 && d.note.size() <= 240
+        && d.actorId is string && d.actorId.size() >= 1 && d.actorId.size() <= 128;
+    }
+
+    function isValidBroadcast(d) {
+      return d.target is string && d.target in ['all', 'hosts', 'agencies', 'security', 'events', 'updates']
+        && d.title is string && d.title.size() >= 2 && d.title.size() <= 120
+        && d.body is string && d.body.size() >= 3 && d.body.size() <= 400
+        && d.actorId is string && d.actorId.size() >= 1 && d.actorId.size() <= 128;
+    }
+
+    function isValidSystemConfig(d) {
+      return d.maintenanceMode is bool
+        && d.liveEnabled is bool
+        && isOptStr(d, 'bannerText', 200)
+        && isOptStr(d, 'defaultLanguage', 16)
+        && isOptStr(d, 'defaultCountry', 40)
+        && isOptStr(d, 'appVersion', 24)
+        && isOptStr(d, 'apkDownloadUrl', 300);
+    }
+
+    function isValidPrivateInfo(d) {
+      return d.uid is string && d.uid.size() >= 1 && d.uid.size() <= 128
+        && d.kycStatus is string && d.kycStatus in ['unverified', 'pending', 'verified', 'rejected']
+        && d.ageConfirmed is bool
+        && isOptStr(d, 'email', 120)
+        && isOptStr(d, 'phone', 20)
+        && isOptStr(d, 'upiId', 100)
+        && isOptStr(d, 'bankName', 80)
+        && isOptStr(d, 'accountLast4', 4)
+        && isOptStr(d, 'ifsc', 16)
+        && isOptStr(d, 'panLast4', 4)
+        && isOptStr(d, 'hostContractAcceptedAt', 40)
+        && (!('twoFactorEnabled' in d) || d.twoFactorEnabled is bool);
+    }
+
+    function isValidTransaction(d) {
+      return d.userId is string && d.userId.size() >= 1 && d.userId.size() <= 128
+        && d.type is string && d.type in ['recharge', 'gift_sent', 'gift_received', 'commission', 'daily_reward', 'mission', 'game_win', 'store_purchase', 'withdrawal', 'refund', 'admin_adjust', 'referral']
+        && d.currency is string && d.currency in ['coins', 'diamonds', 'inr']
+        && d.amount is number
+        && d.feeAmount is number && d.feeAmount >= 0
+        && d.description is string && d.description.size() >= 1 && d.description.size() <= 240
+        && isOptStr(d, 'referenceId', 128);
+    }
+
+    function isValidRoom(d) {
+      return d.hostId is string && d.hostId.size() >= 1 && d.hostId.size() <= 128
+        && d.hostName is string && d.hostName.size() >= 1 && d.hostName.size() <= 60
+        && d.title is string && d.title.size() >= 1 && d.title.size() <= 100
+        && d.mode is string && d.mode in ['video', 'voice', 'pk', 'multi_guest']
+        && d.visibility is string && d.visibility in ['public', 'vip', 'private']
+        && d.language is string && d.language.size() >= 1 && d.language.size() <= 24
+        && d.status is string && d.status in ['live', 'ended']
+        && isOptStr(d, 'hostPhoto', 500)
+        && isOptStr(d, 'state', 48)
+        && isOptStr(d, 'theme', 48)
+        && isOptStr(d, 'category', 40)
+        && isOptStr(d, 'pkOpponentName', 60)
+        && isOptInt(d, 'viewersCount')
+        && isOptInt(d, 'likesCount')
+        && isOptInt(d, 'giftDiamonds')
+        && isOptInt(d, 'pkScoreA')
+        && isOptInt(d, 'pkScoreB');
+    }
+
+    function isValidRoomMessage(d) {
+      return d.senderId is string && d.senderId.size() >= 1 && d.senderId.size() <= 128
+        && d.senderName is string && d.senderName.size() >= 1 && d.senderName.size() <= 60
+        && d.text is string && d.text.size() >= 1 && d.text.size() <= 300
+        && (!('flagged' in d) || d.flagged is bool);
+    }
+
+    function isValidWithdrawal(d) {
+      return d.userId is string && d.userId.size() >= 1 && d.userId.size() <= 128
+        && d.userName is string && d.userName.size() >= 1 && d.userName.size() <= 60
+        && d.walletType is string && d.walletType in ['host', 'agency', 'user']
+        && d.diamondsUsed is int && d.diamondsUsed >= 0
+        && d.grossInr is number && d.grossInr >= 500 && d.grossInr <= 50000
+        && d.tdsInr is number && d.tdsInr >= 0
+        && d.platformFeeInr is number && d.platformFeeInr >= 0
+        && d.netInr is number && d.netInr >= 0
+        && d.method is string && d.method in ['UPI', 'IMPS', 'NEFT', 'BANK_TRANSFER']
+        && d.maskedDestination is string && d.maskedDestination.size() >= 3 && d.maskedDestination.size() <= 120
+        && d.status is string && d.status in ['pending', 'processing', 'successful', 'failed', 'rejected']
+        && d.receiptNo is string && d.receiptNo.size() >= 4 && d.receiptNo.size() <= 40
+        && isOptStr(d, 'failureReason', 240)
+        && isOptStr(d, 'adminNote', 240);
+    }
+
+    function isValidAgency(d) {
+      return d.ownerId is string && d.ownerId.size() >= 1 && d.ownerId.size() <= 128
+        && d.name is string && d.name.size() >= 2 && d.name.size() <= 80
+        && d.code is string && d.code.size() >= 2 && d.code.size() <= 20
+        && d.tier is string && d.tier in ['standard', 'gold', 'super']
+        && d.commissionRatePct is number && d.commissionRatePct >= 0 && d.commissionRatePct <= 25
+        && d.hostCount is int && d.hostCount >= 0;
+    }
+
+    function isValidAgencyApp(d) {
+      return d.applicantId is string && d.applicantId.size() >= 1 && d.applicantId.size() <= 128
+        && d.applicantName is string && d.applicantName.size() >= 1 && d.applicantName.size() <= 60
+        && d.agencyId is string && d.agencyId.size() >= 1 && d.agencyId.size() <= 128
+        && d.agencyName is string && d.agencyName.size() >= 1 && d.agencyName.size() <= 80
+        && d.status is string && d.status in ['pending', 'approved', 'rejected']
+        && isOptStr(d, 'note', 240);
+    }
+
+    function isValidFamily(d) {
+      return d.leaderId is string && d.leaderId.size() >= 1 && d.leaderId.size() <= 128
+        && d.name is string && d.name.size() >= 2 && d.name.size() <= 60
+        && d.groupType is string && d.groupType in ['family', 'club']
+        && d.score is int && d.score >= 0
+        && d.memberCount is int && d.memberCount >= 1
+        && isOptStr(d, 'description', 200);
+    }
+
+    function isValidPost(d) {
+      return d.authorId is string && d.authorId.size() >= 1 && d.authorId.size() <= 128
+        && d.authorName is string && d.authorName.size() >= 1 && d.authorName.size() <= 60
+        && d.content is string && d.content.size() >= 1 && d.content.size() <= 500
+        && d.likesCount is int && d.likesCount >= 0
+        && d.commentsCount is int && d.commentsCount >= 0
+        && isOptStr(d, 'authorPhoto', 500)
+        && isOptStr(d, 'mediaUrl', 500)
+        && isOptStr(d, 'category', 32);
+    }
+
+    function isValidTicket(d) {
+      return d.userId is string && d.userId.size() >= 1 && d.userId.size() <= 128
+        && d.userName is string && d.userName.size() >= 1 && d.userName.size() <= 60
+        && d.category is string && d.category in ['support', 'report_user', 'payment', 'host', 'agency', 'appeal', 'bug']
+        && d.subject is string && d.subject.size() >= 3 && d.subject.size() <= 120
+        && d.details is string && d.details.size() >= 5 && d.details.size() <= 800
+        && d.status is string && d.status in ['open', 'in_review', 'resolved', 'closed']
+        && isOptStr(d, 'targetId', 128)
+        && isOptStr(d, 'resolution', 400);
+    }
+
+    function isValidNotification(d) {
+      return d.userId is string && d.userId.size() >= 1 && d.userId.size() <= 128
+        && d.title is string && d.title.size() >= 1 && d.title.size() <= 100
+        && d.body is string && d.body.size() >= 1 && d.body.size() <= 260
+        && d.kind is string && d.kind in ['gift', 'live', 'follow', 'payout', 'event', 'security', 'system']
+        && d.read is bool;
+    }
+
+    function isValidAuditLog(d) {
+      return d.actorId is string && d.actorId.size() >= 1 && d.actorId.size() <= 128
+        && d.action is string && d.action.size() >= 2 && d.action.size() <= 80
+        && d.targetId is string && d.targetId.size() >= 1 && d.targetId.size() <= 128
+        && d.reason is string && d.reason.size() >= 2 && d.reason.size() <= 300
+        && isOptStr(d, 'actorEmail', 120);
+    }
+
+    function isValidGift(d) {
+      return d.name is string && d.name.size() >= 1 && d.name.size() <= 60
+        && d.category is string && d.category in ['small', 'large', 'animated', '3d', 'festival', 'birthday', 'vip', 'limited']
+        && d.coins is int && d.coins >= 1 && d.coins <= 1000000
+        && d.hostDiamonds is int && d.hostDiamonds >= 0
+        && d.agencyDiamonds is int && d.agencyDiamonds >= 0
+        && d.active is bool
+        && isOptStr(d, 'icon', 16);
+    }
+
+    function isValidEvent(d) {
+      return d.title is string && d.title.size() >= 2 && d.title.size() <= 100
+        && d.cadence is string && d.cadence in ['daily', 'weekly', 'monthly', 'festival']
+        && d.description is string && d.description.size() >= 3 && d.description.size() <= 300
+        && d.prizeLabel is string && d.prizeLabel.size() >= 1 && d.prizeLabel.size() <= 80
+        && d.creatorId is string && d.creatorId.size() >= 1 && d.creatorId.size() <= 128
+        && d.participantsCount is int && d.participantsCount >= 0;
+    }
+
+    function isValidDM(d) {
+      return d.threadId is string && d.threadId.size() >= 3 && d.threadId.size() <= 160
+        && d.senderId is string && d.senderId.size() >= 1 && d.senderId.size() <= 128
+        && d.receiverId is string && d.receiverId.size() >= 1 && d.receiverId.size() <= 128
+        && d.text is string && d.text.size() >= 1 && d.text.size() <= 500;
+    }
+
+    function isValidGiftRecord(d) {
+      return d.senderId is string && d.senderId.size() >= 1 && d.senderId.size() <= 128
+        && d.senderName is string && d.senderName.size() >= 1 && d.senderName.size() <= 60
+        && d.receiverId is string && d.receiverId.size() >= 1 && d.receiverId.size() <= 128
+        && d.receiverName is string && d.receiverName.size() >= 1 && d.receiverName.size() <= 60
+        && d.roomId is string && d.roomId.size() >= 1 && d.roomId.size() <= 128
+        && d.giftName is string && d.giftName.size() >= 1 && d.giftName.size() <= 60
+        && d.coins is int && d.coins >= 1
+        && d.hostDiamonds is int && d.hostDiamonds >= 0
+        && d.agencyDiamonds is int && d.agencyDiamonds >= 0
+        && d.platformFeeCoins is int && d.platformFeeCoins >= 0;
+    }
+
+    // Admin registry
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // Test connection doc (read-only ping)
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Users (public non-PII profile)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isSignedIn() || existing().status == 'active');
+      allow list: if existing().status == 'active' || isAdmin();
+      allow create: if isValidId(userId) && isVerified() && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().keys().hasAll(['uid', 'numericId', 'displayName', 'role', 'status', 'coins', 'diamonds', 'createdAt', 'updatedAt'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().role == 'user' || (incoming().role == 'super_admin' && request.auth.token.email == 'nihalgrhr@gmail.com'))
+        && incoming().status == 'active';
+      allow update: if isValidId(userId) && isVerified() && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().numericId == existing().numericId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(userId)
+            && incoming().role == existing().role
+            && (incoming().status == existing().status || (existing().status in ['active', 'deactivated'] && incoming().status in ['active', 'deactivated']))
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'photoURL', 'coverURL', 'bio', 'language', 'state',
+              'frameId', 'bubbleId', 'isHost', 'hostLevel', 'coins', 'diamonds',
+              'agencyDiamonds', 'followersCount', 'followingCount', 'liveMinutes',
+              'agencyId', 'familyId', 'vipTier', 'level', 'streakDays', 'lastClaimDate',
+              'referredBy', 'maskedPhone', 'phoneHash', 'phoneVerified', 'accountLocked',
+              'status', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(userId) && (isAdmin() || isOwner(userId));
+
+      // Active logged-in devices
+      match /devices/{deviceId} {
+        allow get: if isValidId(userId) && isValidId(deviceId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(deviceId) && isVerified() && isOwner(userId)
+          && isValidDevice(incoming())
+          && incoming().lastActiveAt == request.time;
+        allow update: if isValidId(userId) && isValidId(deviceId) && isVerified() && (isOwner(userId) || isAdmin())
+          && isValidDevice(incoming())
+          && incoming().lastActiveAt == request.time;
+        allow delete: if isValidId(userId) && isValidId(deviceId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Immutable login & security event history
+      match /loginHistory/{entryId} {
+        allow get: if isValidId(userId) && isValidId(entryId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(entryId) && isVerified() && (isOwner(userId) || isAdmin())
+          && isValidLoginEntry(incoming())
+          && incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+
+      // Blocked users list
+      match /blocked/{blockedId} {
+        allow get: if isValidId(userId) && isValidId(blockedId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(blockedId) && isVerified() && isOwner(userId)
+          && isValidBlocked(incoming())
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(blockedId) && isOwner(userId);
+      }
+
+      // Immutable mobile number change log
+      match /phoneChanges/{changeId} {
+        allow get: if isValidId(userId) && isValidId(changeId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(changeId) && isVerified() && (isOwner(userId) || isAdmin())
+          && isValidPhoneChange(incoming())
+          && incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+
+      // Strictly isolated PII subcollection
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(docId) && isVerified()
+          && (isOwner(userId) || isAdmin())
+          && isValidPrivateInfo(incoming())
+          && incoming().uid == userId
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(docId) && isVerified()
+          && isValidPrivateInfo(incoming())
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly([
+              'email', 'phone', 'upiId', 'bankName', 'accountLast4', 'ifsc',
+              'panLast4', 'kycStatus', 'ageConfirmed', 'twoFactorEnabled',
+              'hostContractAcceptedAt', 'updatedAt'
+            ]))
+          );
+        allow delete: if isAdmin();
+      }
+
+      // Transparent immutable ledger
+      match /transactions/{txId} {
+        allow get: if isValidId(userId) && isValidId(txId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(txId) && isVerified()
+          && (isOwner(userId) || isAdmin())
+          && isValidTransaction(incoming())
+          && incoming().userId == userId
+          && incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+
+      // User notifications
+      match /notifications/{notifId} {
+        allow get: if isValidId(userId) && isValidId(notifId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(notifId) && isVerified()
+          && isValidNotification(incoming())
+          && incoming().userId == userId
+          && incoming().createdAt == request.time;
+        allow update: if isValidId(userId) && isValidId(notifId) && isVerified()
+          && isValidNotification(incoming())
+          && (isOwner(userId) || isAdmin())
+          && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+        allow delete: if isValidId(userId) && isValidId(notifId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // Live rooms
+    match /rooms/{roomId} {
+      allow get: if isValidId(roomId);
+      allow list: if existing().status == 'live' || existing().hostId == request.auth.uid || isAdmin();
+      allow create: if isValidId(roomId) && isVerified() && isValidRoom(incoming())
+        && incoming().hostId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(roomId) && isVerified() && isValidRoom(incoming())
+        && incoming().hostId == existing().hostId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          existing().hostId == request.auth.uid ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['viewersCount', 'likesCount', 'giftDiamonds', 'pkScoreA', 'pkScoreB', 'updatedAt'])
+        );
+      allow delete: if isValidId(roomId) && (isAdmin() || existing().hostId == request.auth.uid);
+
+      match /messages/{msgId} {
+        allow get: if isValidId(roomId) && isValidId(msgId);
+        allow list: if existing().senderId is string;
+        allow create: if isValidId(roomId) && isValidId(msgId) && isVerified()
+          && isValidRoomMessage(incoming())
+          && incoming().senderId == request.auth.uid
+          && incoming().createdAt == request.time;
+        allow update, delete: if isAdmin();
+      }
+    }
+
+    // Withdrawals (with terminal state lock and admin approval)
+    match /withdrawals/{reqId} {
+      allow get: if isValidId(reqId) && (isOwner(existing().userId) || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(reqId) && isVerified() && isValidWithdrawal(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(reqId) && isVerified() && isValidWithdrawal(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow delete: if false;
+    }
+
+    // Agencies
+    match /agencies/{agencyId} {
+      allow get: if isValidId(agencyId);
+      allow list: if existing().ownerId is string;
+      allow create: if isValidId(agencyId) && isVerified() && isValidAgency(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(agencyId) && isVerified() && isValidAgency(incoming())
+        && incoming().ownerId == existing().ownerId
+        && (isAdmin() || existing().ownerId == request.auth.uid);
+      allow delete: if isAdmin();
+    }
+
+    // Agency applications
+    match /agencyApplications/{appId} {
+      allow get: if isValidId(appId) && (isOwner(existing().applicantId) || isAdmin());
+      allow list: if isSignedIn() && (existing().applicantId == request.auth.uid || isAdmin());
+      allow create: if isValidId(appId) && isVerified() && isValidAgencyApp(incoming())
+        && incoming().applicantId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(appId) && isVerified() && isValidAgencyApp(incoming())
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'note']);
+      allow delete: if isAdmin();
+    }
+
+    // Families & Clubs
+    match /families/{familyId} {
+      allow get: if isValidId(familyId);
+      allow list: if existing().leaderId is string;
+      allow create: if isValidId(familyId) && isVerified() && isValidFamily(incoming())
+        && incoming().leaderId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(familyId) && isVerified() && isValidFamily(incoming())
+        && incoming().leaderId == existing().leaderId
+        && (isAdmin() || existing().leaderId == request.auth.uid || incoming().diff(existing()).affectedKeys().hasOnly(['memberCount', 'score']));
+      allow delete: if isAdmin();
+    }
+
+    // Social Feed Posts
+    match /posts/{postId} {
+      allow get: if isValidId(postId);
+      allow list: if existing().authorId is string;
+      allow create: if isValidId(postId) && isVerified() && isValidPost(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(postId) && isVerified() && isValidPost(incoming())
+        && incoming().authorId == existing().authorId
+        && (isAdmin() || existing().authorId == request.auth.uid || incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'commentsCount']));
+      allow delete: if isValidId(postId) && (isAdmin() || existing().authorId == request.auth.uid);
+    }
+
+    // Support Tickets & Reports
+    match /tickets/{ticketId} {
+      allow get: if isValidId(ticketId) && (isOwner(existing().userId) || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(ticketId) && isVerified() && isValidTicket(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(ticketId) && isVerified() && isValidTicket(incoming())
+        && isAdmin()
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin();
+    }
+
+    // Immutable Admin Audit Logs
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) && isAdmin() && isValidAuditLog(incoming())
+        && incoming().actorId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Virtual Gift Catalog
+    match /gifts/{giftId} {
+      allow get: if isValidId(giftId);
+      allow list: if existing().active == true || isAdmin();
+      allow create, update, delete: if isAdmin() && (request.method == 'delete' || isValidGift(incoming()));
+    }
+
+    // Transparent Gift History
+    match /giftHistory/{txId} {
+      allow get: if isValidId(txId) && isSignedIn();
+      allow list: if isSignedIn() && (existing().senderId == request.auth.uid || existing().receiverId == request.auth.uid || isAdmin());
+      allow create: if isValidId(txId) && isVerified() && isValidGiftRecord(incoming())
+        && incoming().senderId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Events
+    match /events/{eventId} {
+      allow get: if isValidId(eventId);
+      allow list: if existing().creatorId is string;
+      allow create: if isValidId(eventId) && isVerified() && isValidEvent(incoming())
+        && incoming().creatorId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(eventId) && isVerified() && isValidEvent(incoming())
+        && (isAdmin() || incoming().diff(existing()).affectedKeys().hasOnly(['participantsCount']));
+      allow delete: if isAdmin();
+    }
+
+    // Direct Messages
+    match /directMessages/{msgId} {
+      allow get: if isValidId(msgId) && isSignedIn() && (existing().senderId == request.auth.uid || existing().receiverId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().senderId == request.auth.uid || existing().receiverId == request.auth.uid);
+      allow create: if isValidId(msgId) && isVerified() && isValidDM(incoming())
+        && incoming().senderId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // 1 Mobile Number = 1 Account = 1 Permanent Unique ID Registry (document ID is SHA-256 hash)
+    match /phoneRegistry/{phoneHash} {
+      allow get: if isValidId(phoneHash) && isSignedIn();
+      allow list: if isAdmin();
+      allow create: if isValidId(phoneHash) && isVerified()
+        && isValidPhoneRegistry(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().status == 'active'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(phoneHash) && isVerified()
+        && isValidPhoneRegistry(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().numericId == existing().numericId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isAdmin() || (isOwner(existing().ownerUid) && incoming().status in ['active', 'locked']));
+      allow delete: if isValidId(phoneHash) && (isAdmin() || isOwner(existing().ownerUid));
+    }
+
+    // Company Expense Ledger (admin only)
+    match /companyExpenses/{expenseId} {
+      allow get: if isValidId(expenseId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(expenseId) && isAdmin() && isValidExpense(incoming())
+        && incoming().actorId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Company Broadcast Notices
+    match /broadcasts/{broadcastId} {
+      allow get: if isValidId(broadcastId);
+      allow list: if existing().target is string;
+      allow create: if isValidId(broadcastId) && isAdmin() && isValidBroadcast(incoming())
+        && incoming().actorId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if isAdmin();
+    }
+
+    // Global System Config (maintenance mode, live feature toggle, banner)
+    match /config/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if isAdmin();
+      allow create, update: if isValidId(docId) && isAdmin() && isValidSystemConfig(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+  }
+}
